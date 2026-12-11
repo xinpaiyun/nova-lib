@@ -28,10 +28,10 @@ func (Role) TableName() string { return "roles" }
 // Permission 表示菜单、按钮或 API 权限节点。
 type Permission struct {
 	ID          uint64 `gorm:"primaryKey" json:"id"`
-	Code        string `gorm:"code;size:120;uniqueIndex;not null" json:"code"`
-	Name        string `gorm:"name;size:120;not null" json:"name"`
-	Type        string `gorm:"type;size:32;not null;index" json:"type"` // menu / button / api
-	Description string `gorm:"description;size:255" json:"description"`
+	Code        string `gorm:"column:code;size:120;uniqueIndex;not null" json:"code"`
+	Name        string `gorm:"column:name;size:120;not null" json:"name"`
+	Type        string `gorm:"column:type;size:32;not null;index" json:"type"` // menu / button / api
+	Description string `gorm:"column:description;size:255" json:"description"`
 }
 
 // TableName 返回权限节点表名。
@@ -40,9 +40,9 @@ func (Permission) TableName() string { return "permissions" }
 // RolePermission 表示角色与权限节点的授权关系（角色 → 权限码）。
 type RolePermission struct {
 	ID             uint64    `gorm:"primaryKey" json:"id"`
-	TenantID       uint64    `gorm:"not null;default:0;index" json:"tenantId"`
-	RoleCode       string    `gorm:"code;size:80;not null;index" json:"roleCode"`
-	PermissionCode string    `gorm:"permission_code;size:120;not null;index" json:"permissionCode"`
+	TenantID       uint64    `gorm:"column:tenant_id;not null;default:0;index" json:"tenantId"`
+	RoleCode       string    `gorm:"column:role_code;size:80;not null;index" json:"roleCode"`
+	PermissionCode string    `gorm:"column:permission_code;size:120;not null;index" json:"permissionCode"`
 	CreatedAt      time.Time `json:"createdAt"`
 }
 
@@ -52,9 +52,9 @@ func (RolePermission) TableName() string { return "role_permissions" }
 // UserRole 表示用户与角色的绑定关系。
 type UserRole struct {
 	ID        uint64    `gorm:"primaryKey" json:"id"`
-	UserID    uint64    `gorm:"user_id;not null;index;uniqueIndex:(user_role)" json:"userId"`
-	RoleCode  string    `gorm:"role_code;size:80;not null;index;uniqueIndex:(user_role)" json:"roleCode"`
-	TenantID  uint64    `gorm:"tenant_id;not null;default:0;index" json:"tenantId"`
+	UserID    uint64    `gorm:"column:user_id;not null;index;uniqueIndex:uk_user_roles_user_role" json:"userId"`
+	RoleCode  string    `gorm:"column:role_code;size:80;not null;index;uniqueIndex:uk_user_roles_user_role" json:"roleCode"`
+	TenantID  uint64    `gorm:"column:tenant_id;not null;default:0;index" json:"tenantId"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 

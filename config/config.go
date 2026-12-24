@@ -183,9 +183,16 @@ func (o OSSConfig) StorageFromOSS(local StorageConfig) StorageConfig {
 	cfg.ForcePathStyle = o.ForcePathStyle
 	cfg.PublicBaseURL = o.PublicBaseURL
 	cfg.PrivateBucket = false
-	cfg.CacheDir = o.CacheDir
-	cfg.CacheTTLHours = o.CacheTTLHours
-	cfg.CacheMaxSizeMB = o.CacheMaxSizeMB
+	// 缓存参数仅当 oss 段显式配置时覆盖，未配置时沿用 storage 段，避免回源缓存目录被清空。
+	if strings.TrimSpace(o.CacheDir) != "" {
+		cfg.CacheDir = o.CacheDir
+	}
+	if o.CacheTTLHours != 0 {
+		cfg.CacheTTLHours = o.CacheTTLHours
+	}
+	if o.CacheMaxSizeMB != 0 {
+		cfg.CacheMaxSizeMB = o.CacheMaxSizeMB
+	}
 	return cfg
 }
 

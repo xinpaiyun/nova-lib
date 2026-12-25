@@ -34,10 +34,14 @@ var (
 )
 
 // UploadOptions 描述上传对象的业务归属。
-// ObjectKey 非空时显式指定对象键（用于兼容既有键布局契约），否则自动生成。
+// ObjectKey 非空时显式指定对象键（用于兼容既有键布局契约），否则自动生成：
+// TenantID > 0 按 tenants/{TenantID}/ 分层（企业租户，优先）；
+// 否则 UserID > 0 按 users/{UserID}/ 分层（个人用户）；两者均为 0 视为平台级文件。
+// RefID > 0 时在文件类型段后追加 {RefID} 引用段。
 // ContentType 非空时显式指定内容类型，否则按文件扩展名推断。
 type UploadOptions struct {
 	TenantID    uint64
+	UserID      uint64
 	FileType    string
 	RefID       uint64
 	ObjectKey   string
@@ -640,6 +644,9 @@ func (s *S3Store) MoveFile(ctx context.Context, sourceKey, targetKey string) (st
 }
 
 // buildObjectKey 生成稳定的对象键路径；显式指定 ObjectKey 时直接使用。
+// 归属分层：企业租户 tenants/{TenantID}/ 优先，其次个人用户 users/{UserID}/，
+// 平台级文件无归属前缀；RefID > 0 时在文件类型段后追加 {RefID} 引用段，
+// 不再生成 unbound 占位段（存量旧键按存储原值读取，不受影响）。
 func buildObjectKey(filename string, opts UploadOptions) string {
 	if explicit := normalizeObjectKey(opts.ObjectKey); explicit != "" {
 		return explicit
@@ -647,14 +654,19 @@ func buildObjectKey(filename string, opts UploadOptions) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	name := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
 	fileType := normalizePathSegment(opts.FileType, "general")
-	refSegment := "unbound"
+	var prefix string
+	switch {
+	case opts.TenantID > 0:
+		prefix = fmt.Sprintf("tenants/%d/%s", opts.TenantID, fileType)
+	case opts.UserID > 0:
+		prefix = fmt.Sprintf("users/%d/%s", opts.UserID, fileType)
+	default:
+		prefix = fileType
+	}
 	if opts.RefID > 0 {
-		refSegment = fmt.Sprintf("%d", opts.RefID)
+		return fmt.Sprintf("%s/%d/%s", prefix, opts.RefID, name)
 	}
-	if opts.TenantID > 0 {
-		return fmt.Sprintf("tenants/%d/%s/%s/%s", opts.TenantID, fileType, refSegment, name)
-	}
-	return fmt.Sprintf("%s/%s/%s", fileType, refSegment, name)
+	return fmt.Sprintf("%s/%s", prefix, name)
 }
 
 // normalizeObjectKey 规范化对象键，禁止目录穿越，并剥离后端文件代理前缀。

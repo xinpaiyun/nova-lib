@@ -101,6 +101,29 @@ func TestBuildObjectKeyWithExplicitKey(t *testing.T) {
 	}
 }
 
+// TestBuildObjectKeyOwnershipLayers 验证对象键按企业租户/个人用户/平台分层且不再生成 unbound 占位段。
+func TestBuildObjectKeyOwnershipLayers(t *testing.T) {
+	cases := []struct {
+		name string
+		opts UploadOptions
+		want string
+	}{
+		{name: "企业租户优先于个人用户", opts: UploadOptions{TenantID: 3, UserID: 7, FileType: "media"}, want: "tenants/3/media/"},
+		{name: "个人用户", opts: UploadOptions{UserID: 7, FileType: "media"}, want: "users/7/media/"},
+		{name: "平台级", opts: UploadOptions{FileType: "media"}, want: "media/"},
+		{name: "租户引用段", opts: UploadOptions{TenantID: 3, FileType: "image", RefID: 42}, want: "tenants/3/image/42/"},
+		{name: "平台引用段", opts: UploadOptions{FileType: "image", RefID: 42}, want: "image/42/"},
+	}
+	for _, tt := range cases {
+		if got := buildObjectKey("a.png", tt.opts); !strings.HasPrefix(got, tt.want) {
+			t.Fatalf("%s: buildObjectKey() = %q, want prefix %q", tt.name, got, tt.want)
+		}
+	}
+	if got := buildObjectKey("a.png", UploadOptions{FileType: "media"}); strings.Contains(got, "unbound") {
+		t.Fatalf("自动生成的对象键不应包含 unbound 占位段：%q", got)
+	}
+}
+
 // TestNormalizeObjectKeyStripsProxyPrefix 验证后端文件代理前缀剥离与穿越防护。
 func TestNormalizeObjectKeyStripsProxyPrefix(t *testing.T) {
 	tests := []struct {

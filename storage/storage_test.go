@@ -67,9 +67,11 @@ func TestLocalStoreMoveFileRejectsTraversal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLocalStore: %v", err)
 	}
-	if _, err := os.Create(filepath.Join(dir, "victim.txt")); err != nil {
+	f, err := os.Create(filepath.Join(dir, "victim.txt"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	f.Close() // 关闭句柄，避免 Windows 下 TempDir 清理失败
 	if _, err := store.MoveFile(context.Background(), "../../../etc/passwd", "x.txt"); err == nil {
 		t.Fatal("expected traversal source rejected or harmless, got nil error moving")
 	}

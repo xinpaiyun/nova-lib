@@ -518,7 +518,7 @@ func (s *S3Store) PublicURL(objectKey string) string {
 	if baseURL := strings.TrimRight(s.cfg.PublicBaseURL, "/"); baseURL != "" {
 		return baseURL + "/" + objectKey
 	}
-	endpoint := strings.TrimRight(s.cfg.Endpoint, "/")
+	endpoint := strings.TrimRight(strings.TrimSpace(s.cfg.Endpoint), "/")
 	if endpoint == "" {
 		return objectKey
 	}
@@ -526,10 +526,21 @@ func (s *S3Store) PublicURL(objectKey string) string {
 	if !s.cfg.UseSSL {
 		scheme = "http"
 	}
-	if strings.HasPrefix(endpoint, "http://") || strings.HasPrefix(endpoint, "https://") {
-		return strings.TrimRight(endpoint, "/") + "/" + s.cfg.BucketName + "/" + objectKey
+	host := endpoint
+	// 公网地址必须使用外部 endpoint，内网 endpoint 仅用于服务端 SDK 访问。
+	if parsed, err := url.Parse(endpoint); err == nil && parsed.Host != "" {
+		host = parsed.Host
+		if parsed.Scheme != "" {
+			scheme = parsed.Scheme
+		}
 	}
-	return fmt.Sprintf("%s://%s/%s/%s", scheme, endpoint, s.cfg.BucketName, objectKey)
+	// 与 SDK 实际访问方式保持一致：阿里云等禁用 path-style 的端点必须使用
+	// 「桶名.域名/对象键」的三级域名形式，否则浏览器访问会 404/403。
+	usePathStyle, _ := resolveUsePathStyle(s.cfg)
+	if usePathStyle {
+		return fmt.Sprintf("%s://%s/%s/%s", scheme, host, s.cfg.BucketName, objectKey)
+	}
+	return fmt.Sprintf("%s://%s.%s/%s", scheme, s.cfg.BucketName, host, objectKey)
 }
 
 // Enabled 返回 S3 存储是否可用。

@@ -79,3 +79,20 @@ func TestPublicURLKeepsDirectSemantics(t *testing.T) {
 		t.Fatalf("PublicURL() = %q", got)
 	}
 }
+
+// TestPublicURLUsesVirtualHostForAliyun 验证阿里云端点即使配置 path-style，
+// 生成的公网直链也使用「桶名.域名」形式，避免浏览器访问 404/403。
+func TestPublicURLUsesVirtualHostForAliyun(t *testing.T) {
+	store := &S3Store{cfg: config.StorageConfig{
+		Endpoint:       "oss-cn-beijing.aliyuncs.com",
+		BucketName:     "xinpaiyun-lingtong",
+		Region:         "cn-beijing",
+		UseSSL:         true,
+		ForcePathStyle: true,
+	}}
+	got := store.PublicURL("tenants/1/image/a.png")
+	want := "https://xinpaiyun-lingtong.oss-cn-beijing.aliyuncs.com/tenants/1/image/a.png"
+	if got != want {
+		t.Fatalf("PublicURL() = %q, want %q", got, want)
+	}
+}
